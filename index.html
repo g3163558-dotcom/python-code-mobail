@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Python Code Ny - Mobile Ultimate</title>
+    <!-- Ace Editor & Extensions -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.23.4/ace.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.23.4/ext-language_tools.js"></script>
+    <!-- Skulpt -->
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+        :root {
+            --bg-main: #1e1f22;
+            --bg-header: #2b2d30;
+            --bg-sidebar: #2b2d30;
+            --border: #393b40;
+            --accent: #3574f0;
+            --text: #bcbec4;
+            --resizer-size: 8px;
+        }
+
+        * { touch-action: manipulation; box-sizing: border-box; }
+
+        body { 
+            background-color: var(--bg-main); 
+            color: var(--text); 
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            height: 52px;
+            background: var(--bg-header);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+            flex-shrink: 0;
+            z-index: 50;
+        }
+
+        .btn-header {
+            background: #393b40;
+            color: #fff;
+            padding: 6px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+        .btn-run { background: #388e3c; }
+        .btn-stop { background: #d32f2f; display: none; }
+        
+        #main-container {
+            flex: 1;
+            display: flex;
+            flex-direction: row; 
+            overflow: hidden;
+            position: relative;
+        }
+
+        #sidebar {
+            width: 200px;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            min-width: 40px;
+        }
+
+        #file-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .sidebar-item {
+            padding: 8px 12px;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            color: #888;
+            border-left: 2px solid transparent;
+        }
+        .sidebar-item:hover { background: #323338; }
+        .sidebar-item.active {
+            background: #393b40;
+            color: #fff;
+            border-left: 2px solid var(--accent);
+        }
+
+        #editor-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        #editor { flex: 1; font-size: 14px; background: var(--bg-main); }
+
+        #console-panel {
+            height: 150px;
+            background: #1e1f22;
+            border-top: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+        
+        #console-header {
+            height: 32px;
+            background: #25262b;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: ns-resize;
+        }
+
+        #console {
+            flex: 1;
+            padding: 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            cursor: text;
+        }
+
+        /* Инлайновый ввод в консоли */
+        #console-input-area {
+            display: inline;
+            outline: none;
+            border-bottom: 2px solid var(--accent);
+            min-width: 5px;
+            color: #fff;
+        }
+
+        .waiting-input::after {
+            content: '';
+            display: inline-block;
+            width: 8px;
+            height: 15px;
+            background-color: var(--accent);
+            margin-left: 2px;
+            animation: blink 1s step-end infinite;
+            vertical-align: middle;
+        }
+
+        @keyframes blink {
+            from, to { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* Скрытый настоящий инпут для мобилок */
+        #hidden-input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+            left: -9999px;
+        }
+
+        .resizer-v {
+            width: var(--resizer-size);
+            background: transparent;
+            cursor: col-resize;
+            z-index: 40;
+            flex-shrink: 0;
+        }
+        .resizer-v:hover { background: rgba(53, 116, 240, 0.3); }
+
+        #layout-resizer {
+            width: 12px;
+            background: #2b2d30;
+            border-left: 1px solid #444;
+            border-right: 1px solid #444;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #layout-resizer::after { content: ''; width: 2px; height: 20px; background: #666; }
+
+        #turtle-panel {
+            width: 40%;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        #t-canvas { flex: 1; width: 100%; height: 100%; }
+
+        #mobile-toolbar {
+            height: 50px;
+            background: #25262b;
+            display: flex;
+            align-items: center;
+            padding: 0 8px;
+            overflow-x: auto;
+            gap: 10px;
+            border-top: 1px solid #333;
+        }
+
+        .tool-btn {
+            background: #35363b;
+            color: #ccc;
+            border-radius: 8px;
+            padding: 8px 16px;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        @media (orientation: portrait) {
+            #main-container { flex-direction: column; }
+            #sidebar { width: 100% !important; height: auto !important; max-height: 120px; border-right: none; border-bottom: 1px solid var(--border); }
+            #file-resizer { display: none; }
+            #turtle-panel { width: 100% !important; height: 30% !important; }
+            #layout-resizer { width: 100% !important; height: 12px !important; cursor: row-resize; }
+        }
+
+        #resize-overlay { display: none; position: fixed; inset: 0; z-index: 9999; cursor: grabbing; }
+        
+        #modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; }
+        .modal-content { background: #2b2d30; padding: 20px; border-radius: 12px; border: 1px solid #444; width: 300px; }
+        
+        /* Ace autocomplete styling */
+        .ace_editor.ace_autocomplete {
+            background: #2b2d30 !important;
+            border: 1px solid #444 !important;
+            color: #bcbec4 !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="resize-overlay"></div>
+
+    <div id="modal-bg">
+        <div class="modal-content shadow-2xl">
+            <h3 class="text-white font-bold mb-4">Новый файл</h3>
+            <input type="text" id="new-filename" class="w-full bg-[#1e1f22] border border-[#444] text-white p-2 rounded mb-4" placeholder="filename.py">
+            <div class="flex justify-end gap-2">
+                <button onclick="closeModal()" class="px-4 py-2 text-gray-400">Отмена</button>
+                <button onclick="confirmCreateFile()" class="px-4 py-2 bg-blue-600 text-white rounded">Создать</button>
+            </div>
+        </div>
+    </div>
+
+    <header>
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-xs">NY</div>
+            <div class="flex flex-col">
+                <span class="text-sm font-bold text-white leading-tight">Python Ny</span>
+                <span class="text-[10px] text-gray-400">Project v2.8</span>
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-2">
+            <button onclick="openModal()" class="bg-[#393b40] text-white px-3 py-1 rounded-md text-[11px] hover:bg-blue-600 transition-colors">
+                <i class="fas fa-plus mr-1"></i> Новый файл
+            </button>
+            <div class="w-[1px] h-6 bg-gray-600 mx-1"></div>
+            <button id="btn-run" onclick="handleRun()" class="btn-header btn-run">
+                <i class="fas fa-play"></i> Run
+            </button>
+            <button id="btn-stop" onclick="stopExecution()" class="btn-header btn-stop">
+                <i class="fas fa-stop"></i> Stop
+            </button>
+        </div>
+    </header>
+
+    <div id="main-container">
+        <div id="sidebar">
+            <div class="p-3 text-[10px] font-bold text-gray-500 uppercase tracking-widest border-b border-[#393b40] flex justify-between items-center">
+                <span>Проводник</span>
+            </div>
+            <div id="file-list"></div>
+        </div>
+
+        <div id="file-resizer" class="resizer-v" onmousedown="startSidebarResize(event)" ontouchstart="startSidebarResize(event)"></div>
+
+        <div id="editor-area">
+            <div id="editor"></div>
+            <div id="console-panel">
+                <div id="console-header" onmousedown="startConsoleResize(event)" ontouchstart="startConsoleResize(event)">
+                    <div class="flex items-center gap-2">
+                        <i class="fas fa-terminal"></i>
+                        <span>КОНСОЛЬ</span>
+                    </div>
+                    <button onclick="clearConsole()"><i class="fas fa-trash"></i></button>
+                </div>
+                <div id="console" onclick="focusInput()"></div>
+                <input type="text" id="hidden-input">
+            </div>
+        </div>
+
+        <div id="layout-resizer" onmousedown="startLayoutResize(event)" ontouchstart="startLayoutResize(event)"></div>
+
+        <div id="turtle-panel">
+            <div id="t-canvas"></div>
+        </div>
+    </div>
+
+    <div id="mobile-toolbar">
+        <button class="tool-btn" onclick="insertText('\t')">Tab</button>
+        <button class="tool-btn" onclick="editor.undo()"><i class="fas fa-undo"></i></button>
+        <button class="tool-btn" onclick="editor.redo()"><i class="fas fa-redo"></i></button>
+        <button class="tool-btn" onclick="copyCode()"><i class="fas fa-copy"></i></button>
+        <button class="tool-btn" onclick="pasteCode()"><i class="fas fa-paste"></i></button>
+    </div>
+
+    <script>
+        // --- ACE SETUP ---
+        ace.require("ace/ext/language_tools");
+        const editor = ace.edit("editor");
+        editor.setTheme("ace/theme/one_dark");
+        editor.session.setMode("ace/mode/python");
+        editor.setOptions({
+            fontSize: "14px",
+            wrap: true,
+            tabSize: 4,
+            enableBasicAutocompletion: true,
+            enableLiveAutocompletion: true,
+            enableSnippets: true
+        });
+
+        let files = {
+            'main.py': 'name = input("Как тебя зовут? ")\nprint("Привет, " + name + "!")\n\nimport turtle\nt = turtle.Turtle()\nt.speed(1)\nfor i in range(4):\n    t.forward(100)\n    t.left(90)',
+            'utils.py': '# Вспомогательные функции\ndef greet(name):\n    print("Hello, " + name)'
+        };
+        let currentFile = 'main.py';
+        let isWaitingForInput = false;
+        let inputResolver = null;
+        let currentInputBuffer = "";
+
+        const consoleEl = document.getElementById('console');
+        const hiddenInput = document.getElementById('hidden-input');
+
+        function updateFileList() {
+            const list = document.getElementById('file-list');
+            list.innerHTML = '';
+            Object.keys(files).forEach(filename => {
+                const item = document.createElement('div');
+                item.className = `sidebar-item ${filename === currentFile ? 'active' : ''}`;
+                item.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <i class="fab fa-python ${filename === currentFile ? 'text-blue-400' : 'text-gray-500'}"></i>
+                        <span>${filename}</span>
+                    </div>
+                    ${filename !== 'main.py' ? `<i class="fas fa-times text-[10px] opacity-0 hover:opacity-100 p-1" onclick="deleteFile(event, '${filename}')"></i>` : ''}
+                `;
+                item.onclick = () => switchFile(filename);
+                list.appendChild(item);
+            });
+        }
+
+        function switchFile(filename) {
+            files[currentFile] = editor.getValue();
+            currentFile = filename;
+            editor.setValue(files[filename], -1);
+            updateFileList();
+        }
+
+        function openModal() { document.getElementById('modal-bg').style.display = 'flex'; }
+        function closeModal() { document.getElementById('modal-bg').style.display = 'none'; }
+        
+        function confirmCreateFile() {
+            let name = document.getElementById('new-filename').value.trim();
+            if (!name) return;
+            if (!name.endsWith('.py')) name += '.py';
+            if (files[name]) { alert('Файл уже существует'); return; }
+            files[name] = '# Новый файл ' + name;
+            closeModal();
+            document.getElementById('new-filename').value = '';
+            switchFile(name);
+        }
+
+        function deleteFile(e, name) {
+            e.stopPropagation();
+            if (confirm(`Удалить ${name}?`)) {
+                delete files[name];
+                if (currentFile === name) currentFile = 'main.py';
+                editor.setValue(files[currentFile], -1);
+                updateFileList();
+            }
+        }
+
+        // --- CONSOLE & IN-LINE INPUT LOGIC ---
+        function focusInput() {
+            if (isWaitingForInput) {
+                hiddenInput.focus();
+            }
+        }
+
+        hiddenInput.addEventListener('input', (e) => {
+            if (!isWaitingForInput) return;
+            currentInputBuffer = e.target.value;
+            renderConsoleWithInput();
+        });
+
+        hiddenInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && isWaitingForInput) {
+                const val = currentInputBuffer;
+                currentInputBuffer = "";
+                hiddenInput.value = "";
+                isWaitingForInput = false;
+                
+                // Фиксируем ввод в консоли
+                const inputArea = document.getElementById('console-input-area');
+                if (inputArea) {
+                    inputArea.outerHTML = val + "\n";
+                }
+                consoleEl.classList.remove('waiting-input');
+                
+                if (inputResolver) {
+                    const resolve = inputResolver;
+                    inputResolver = null;
+                    resolve(val);
+                }
+            }
+        });
+
+        function renderConsoleWithInput() {
+            let inputArea = document.getElementById('console-input-area');
+            if (!inputArea) {
+                inputArea = document.createElement('span');
+                inputArea.id = 'console-input-area';
+                consoleEl.appendChild(inputArea);
+            }
+            inputArea.innerText = currentInputBuffer;
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+        }
+
+        function outf(text) { 
+            const span = document.createElement('span');
+            span.innerText = text;
+            consoleEl.appendChild(span);
+            consoleEl.scrollTop = consoleEl.scrollHeight; 
+        }
+
+        function builtinRead(x) { 
+            if (Sk.builtinFiles === undefined || Sk.builtinFiles["files"][x] === undefined) 
+                throw "File not found: '" + x + "'"; 
+            return Sk.builtinFiles["files"][x]; 
+        }
+
+        function clearConsole() { 
+            consoleEl.innerHTML = ''; 
+            consoleEl.classList.remove('waiting-input');
+            currentInputBuffer = "";
+            hiddenInput.value = "";
+        }
+        
+        function handleRun() {
+            clearConsole();
+            stopRequested = false;
+            document.getElementById('btn-run').style.display = 'none';
+            document.getElementById('btn-stop').style.display = 'flex';
+            
+            const canvasDiv = document.getElementById('t-canvas');
+            canvasDiv.innerHTML = '';
+            Sk.TurtleGraphics = { target: 't-canvas', width: canvasDiv.clientWidth, height: canvasDiv.clientHeight };
+            
+            Sk.configure({ 
+                output: outf, 
+                read: builtinRead, 
+                killableWhile: true,
+                inputfun: () => {
+                    return new Promise((resolve) => {
+                        isWaitingForInput = true;
+                        inputResolver = resolve;
+                        currentInputBuffer = "";
+                        hiddenInput.value = "";
+                        consoleEl.classList.add('waiting-input');
+                        renderConsoleWithInput();
+                        hiddenInput.focus();
+                    });
+                }
+            });
+            
+            Sk.misceval.asyncToPromise(() => Sk.importMainWithBody("<stdin>", false, editor.getValue(), true), {
+                "*": () => { if (stopRequested) throw "Stopped"; }
+            }).then(() => {
+                document.getElementById('btn-run').style.display = 'flex';
+                document.getElementById('btn-stop').style.display = 'none';
+                isWaitingForInput = false;
+            }).catch(e => {
+                document.getElementById('btn-run').style.display = 'flex';
+                document.getElementById('btn-stop').style.display = 'none';
+                isWaitingForInput = false;
+                outf("\n" + e.toString());
+            });
+        }
+
+        let stopRequested = false;
+        function stopExecution() { stopRequested = true; }
+        function insertText(text) { editor.insert(text); editor.focus(); }
+        
+        function copyCode() { 
+            const val = editor.getValue();
+            const ta = document.createElement('textarea');
+            ta.value = val; document.body.appendChild(ta); ta.select();
+            document.execCommand('copy'); document.body.removeChild(ta);
+            outf("\n[Система]: Код скопирован\n");
+        }
+        
+        async function pasteCode() { 
+            try { 
+                const t = await navigator.clipboard.readText(); 
+                editor.insert(t); 
+            } catch(e) { 
+                outf("\n[Система]: Используйте Ctrl+V\n");
+            } 
+        }
+
+        // --- RESIZING LOGIC ---
+        const overlay = document.getElementById('resize-overlay');
+        const sidebar = document.getElementById('sidebar');
+        const editorArea = document.getElementById('editor-area');
+        const turtlePanel = document.getElementById('turtle-panel');
+        const conPanel = document.getElementById('console-panel');
+        const container = document.getElementById('main-container');
+
+        function startSidebarResize(e) {
+            e.preventDefault();
+            overlay.style.display = 'block';
+            const move = (me) => {
+                const cx = me.type.includes('mouse') ? me.clientX : me.touches[0].clientX;
+                if (cx > 50 && cx < 400) { sidebar.style.width = cx + 'px'; editor.resize(); }
+            };
+            const end = () => { overlay.style.display = 'none'; window.removeEventListener('mousemove', move); window.removeEventListener('touchmove', move); };
+            window.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+            window.addEventListener('touchmove', move, {passive: false}); window.addEventListener('touchend', end);
+        }
+
+        function startLayoutResize(e) {
+            e.preventDefault();
+            overlay.style.display = 'block';
+            const isPortrait = window.innerHeight > window.innerWidth;
+            const move = (me) => {
+                const cx = me.type.includes('mouse') ? me.clientX : me.touches[0].clientX;
+                const cy = me.type.includes('mouse') ? me.clientY : me.touches[0].clientY;
+                if (isPortrait) {
+                    let nh = (cy / container.offsetHeight) * 100;
+                    if (nh > 10 && nh < 90) { editorArea.style.height = nh + '%'; turtlePanel.style.height = (100 - nh) + '%'; }
+                } else {
+                    let sidebarW = sidebar.offsetWidth;
+                    let nw = ((cx - sidebarW) / (container.offsetWidth - sidebarW)) * 100;
+                    if (nw > 10 && nw < 90) { editorArea.style.width = nw + '%'; turtlePanel.style.width = (100 - nw) + '%'; }
+                }
+                editor.resize();
+            };
+            const end = () => { overlay.style.display = 'none'; window.removeEventListener('mousemove', move); window.removeEventListener('touchmove', move); };
+            window.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+            window.addEventListener('touchmove', move, {passive: false}); window.addEventListener('touchend', end);
+        }
+
+        function startConsoleResize(e) {
+            e.preventDefault();
+            overlay.style.display = 'block';
+            const startY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
+            const startH = conPanel.offsetHeight;
+            const move = (me) => {
+                const cy = me.type.includes('mouse') ? me.clientY : me.touches[0].clientY;
+                const nh = startH - (cy - startY);
+                if (nh > 32 && nh < 400) { conPanel.style.height = nh + 'px'; editor.resize(); }
+            };
+            const end = () => { overlay.style.display = 'none'; window.removeEventListener('mousemove', move); window.removeEventListener('touchmove', move); };
+            window.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+            window.addEventListener('touchmove', move, {passive: false}); window.addEventListener('touchend', end);
+        }
+
+        editor.setValue(files[currentFile], -1);
+        updateFileList();
+        window.addEventListener('resize', () => editor.resize());
+    </script>
+</body>
+</html>
